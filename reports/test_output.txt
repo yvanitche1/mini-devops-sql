@@ -1,0 +1,10 @@
+DO
+DO
+INSERT 0 1
+INSERT 0 1
+DO
+      result      
+------------------
+ ALL TESTS PASSED
+(1 row)
+

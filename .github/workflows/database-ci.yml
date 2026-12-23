@@ -1,0 +1,73 @@
+name: Database CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'sql/**'
+      - 'tests/**'
+      - 'docker-compose.yml'
+      - 'Makefile'
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-migrations:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: devuser
+          POSTGRES_PASSWORD: devpass
+          POSTGRES_DB: devdb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Run Flyway migrations
+        run: |
+          docker run --rm --network host \
+            -v $PWD/sql:/flyway/sql \
+            flyway/flyway:10 \
+            -url=jdbc:postgresql://localhost:5432/devdb \
+            -user=devuser \
+            -password=devpass \
+            -connectRetries=60 \
+            migrate
+
+      - name: Run SQL query tests
+        env:
+          PGHOST: localhost
+          PGUSER: devuser
+          PGPASSWORD: devpass
+          PGDATABASE: devdb
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/test_queries.sql | tee test_output.txt
+
+      - name: Check test results
+        run: |
+          if grep -q "ALL TESTS PASSED" test_output.txt; then
+            echo "✅ Tests passed"
+          else
+            echo "❌ Tests failed"
+            exit 1
+          fi
+
+      - name: Upload test report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report
+          path: test_output.txt

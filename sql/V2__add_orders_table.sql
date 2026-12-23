@@ -1,0 +1,6 @@
+CREATE TABLE orders (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    amount NUMERIC(10,2) NOT NULL,
+    order_date DATE DEFAULT CURRENT_DATE
+);
